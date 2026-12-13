@@ -15,6 +15,13 @@
 
 先读 `10-stages.md`，确定玩家在哪个阶段（等级、剧情 / 地图进度、目标、预算）。对照组要和他同阶段，榜首只能当"以后的方向"。
 
+### 主播实装核对步骤
+
+1. 用 Codex 内置浏览器打开 [Mobalytics](https://mobalytics.gg/poe-2)。从主播攻略的 **Live Seasonal Characters** 点角色名进入详情页。已有角色链接时直接打开，例如 [Woolie 的 woojiespinner](https://mobalytics.gg/poe-2/profile/woolie/characters/woojiespinner)。
+2. 先核对作者、角色名、赛季、职业升华、等级和 **Latest Snapshot** 时间。记录 Mapping 或 Bossing 场景及武器组。攻略更新时间、规划等级和模拟怪物等级都不能代替实际角色信息。
+3. 在 Equipment 悬停读取装备及符文，区分词缀范围和实际值。在 Skill Gems 逐组核对辅助和精魂。在 Passive Tree 放大查看点亮的节点和连线。提示框只列出可选效果时，不推断选中了哪一项。
+4. 给出角色直链。攻略用于解释操作和过渡，poe.ninja 用于交叉核对。来源不一致时分别注明等级和时间，不能拼成同一套实装。若只能看到攻略，明确哪些配置尚未核实。
+
 ### 2a. 生成对照链接，读整体统计（技能、辅助、精魄、升华、武器、装备类型）
 ```powershell
 & '<skill>\scripts\ninja-url.ps1' -Skill '<主技能英文名>' -Level <玩家现在的等级>

@@ -13,6 +13,8 @@
 
 ## 换电脑继续玩
 
+使用 Codex 时先读 [SKILL.md](poe2-build-advisor/SKILL.md)。查网页优先用 Codex 内置浏览器，不接管全局桌面或系统鼠标键盘。查主播 BD 优先打开 [Mobalytics](https://mobalytics.gg/poe-2) 的赛季角色详情，按[核对步骤](poe2-build-advisor/references/03-improve.md#主播实装核对步骤)确认实装。
+
 拉取最新代码后，在新电脑重新导出角色 XML，或使用自己私下携带的原始 XML。按下方「只想试读一个文件」核对等级和装备。公开仓库只同步工具和通用攻略，个人角色不会随 Git 同步。需要自动导入时请在新电脑单独配置扩展。
 
 双手剑骑士可直接查看 [闪电充能斩路线与换机步骤](poe2-build-advisor/references/11-knight-lightning.md)，按本地天赋树生成路线图和 PoB 对比存档。
