@@ -11,6 +11,12 @@
 | 从已登录的 Solved Exile 按需重新导入，生成本地 HTML 报告 | 另需 Chrome、Node.js 20+ 和一次性加载本机扩展 |
 | 计算天赋路线、生成 PoB 对比存档 | 另需 [PoB Community for PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases) 的 `TreeData\1_0` 数据 |
 
+## 换电脑继续玩
+
+拉取最新代码后，在新电脑重新导出角色 XML，或使用自己私下携带的原始 XML。按下方「只想试读一个文件」核对等级和装备。公开仓库只同步工具和通用攻略，个人角色不会随 Git 同步。需要自动导入时请在新电脑单独配置扩展。
+
+双手剑骑士可直接查看 [闪电充能斩路线与换机步骤](poe2-build-advisor/references/11-knight-lightning.md)，按本地天赋树生成路线图和 PoB 对比存档。
+
 ## 第一次使用
 
 1. 下载并解压 ZIP，或用 Git 克隆仓库。在能看到 `install.ps1` 的目录打开 PowerShell。保留整个目录，安装技能时会链接到这里。

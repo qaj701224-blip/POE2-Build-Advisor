@@ -19,5 +19,6 @@ description: 当用户说「更新 BD」「看最新 BD」「刷新角色」「�
 
 - 提升方案先看 [阶段](references/10-stages.md) 和 [诊断](references/03-improve.md)。同等级有合适样本才引用采用率。没有时按实际技能、装备和附近节点推算，说明限制。剧情抗性和精神以游戏面板为准，不凭 PoB 的终局惩罚、负精魄或缺失技能判定配置有误。
 - 天赋看 [规划](references/04-passive-plan.md)。只写独立新文件，给出点数和路线。关键装备有特殊机制时先核算失去它的代价。
+- 骑士使用 Charged Slash 且希望走闪电清图路线时，参考 [闪电充能斩](references/11-knight-lightning.md)。先检查感电来源和勇气、盛怒冲突，再按当前 XML 计算剩余点数。
 - 市集看 [交易](references/05-trade.md)。不调用官方市集或 poe.ninja 内部接口。未在线核实的筛选链接只称候选搜索，不声称唯一、在售或价格。
 - [PoB 导入](references/06-pob.md)、[网络](references/07-network.md)、[已知限制](references/08-pitfalls.md)、[文件格式](references/09-formats.md) 按需查看。

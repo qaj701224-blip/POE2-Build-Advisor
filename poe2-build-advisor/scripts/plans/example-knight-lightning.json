@@ -1,0 +1,59 @@
+{
+  "steps": [
+    {
+      "zh": "提高护甲和闪避，降低敌人暴击伤害加成。",
+      "phase": "A",
+      "en": "Reduced extra critical damage taken.",
+      "id": 56910
+    },
+    {
+      "zh": "被围时增伤、移速提高 10%、翻滚距离加 0.5 米。",
+      "phase": "A",
+      "en": "Escape packs.",
+      "id": 17825
+    },
+    {
+      "id": 12337,
+      "zh": "闪电穿透与感电几率。先确认主攻可感电。",
+      "en": "Lightning penetration and shock chance.",
+      "phase": "A"
+    },
+    {
+      "id": 27108,
+      "zh": "提高常驻攻速，缺蓝时先补防御。",
+      "en": "Attack speed, if mana permits.",
+      "phase": "B"
+    },
+    {
+      "zh": "整段增加 32% 护甲与闪避，另有条件加成。",
+      "phase": "B",
+      "en": "Armour and evasion.",
+      "id": 53853
+    },
+    {
+      "zh": "可选。闪避全部转护甲，失去闪避。",
+      "phase": "C",
+      "en": "Optional evasion conversion.",
+      "id": 28492
+    },
+    {
+      "zh": "有高甲胸后再考虑，让部分护甲应用于元素伤害。",
+      "phase": "C",
+      "en": "Armour against elemental hits.",
+      "id": 1861
+    },
+    {
+      "zh": "提高护甲应用比例并强化战旗。",
+      "phase": "C",
+      "en": "More elemental protection.",
+      "id": 9863
+    }
+  ],
+  "source": "PoE2 1.0 双手剑过渡示例。霸体可选，已配置目标跳过。",
+  "title": "骑士 · 闪电充能斩",
+  "phases": {
+    "B": "蓝量能维持时补攻速，强化常驻防御",
+    "C": "后续换高甲胸再走，霸体可跳过",
+    "A": "先保命，换掉元素集中后补穿透"
+  }
+}
