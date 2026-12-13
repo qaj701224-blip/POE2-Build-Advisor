@@ -1,0 +1,35 @@
+{
+  "title": "示例（长期路线）：刺客（毒蛇打擊）天赋路线，对照 poe.ninja 全部等级里最高的 22 人",
+  "source": "依据：poe.ninja 毒蛇打擊刺客等级前 22 名（2026-12-13）",
+  "baseLevel": 52,
+  "_说明": "这是格式示例，对照组是高等级玩家，只能当长期方向。按现在的流程，\"现在就点\"的部分应来自同阶段对照（ninja-url.ps1 的同阶段链接，见 03-improve.md 第 2 步）。真正使用时由 AI 按 04-passive-plan.md 根据玩家的 PoB 和 poe.ninja 数据生成；build 字段可省略（省略时用 config.json 的 build）",
+  "phases": { "A": "现在就点（不挑装备）", "B": "换成闪避 + 能量护盾装备后再点" },
+  "steps": [
+    { "id": 53150, "phase": "A", "zh": "打 Boss/稀有怪 伤害 +50%", "en": "+50% damage vs Rare/Unique", "top": "19/22" },
+    { "id": 37742, "phase": "A", "zh": "穿刺层数上限 +2", "en": "+2 max Impales (more Spectral Impale stacks)", "top": "19/22" },
+    { "id": 47569, "phase": "A", "zh": "黑暗 +5，影子持续更久", "en": "+5 Darkness, longer Shades", "top": "14/22" },
+    { "id": 44914, "phase": "A", "zh": "对警觉的敌人伤害 +30%", "en": "+30% damage vs High Alert enemies", "top": "14/22" },
+    { "id": 1420,  "phase": "A", "zh": "攻击范围和范围伤害", "en": "attack area damage and AoE", "top": "16/22" },
+    { "id": 48198, "phase": "A", "zh": "移速 +4%，回蓝", "en": "move speed, mana regen", "top": "14/22" },
+    { "id": 63064, "phase": "B", "zh": "护盾回充更快，晕眩门槛", "en": "faster ES recharge, stun threshold", "top": "21/22" },
+    { "id": 62984, "phase": "B", "zh": "闪避和能量护盾 +24%", "en": "+24% Evasion and ES", "top": "19/22" },
+    { "id": 34324, "phase": "B", "zh": "胸甲闪避转护盾（要闪避胸甲）", "en": "ES from body armour Evasion - needs Evasion body armour", "top": "15/22" },
+    { "id": 55193, "phase": "B", "zh": "头盔护盾转闪避（要护盾头盔）", "en": "Evasion from helmet ES - needs ES helmet", "top": "13/22" }
+  ],
+  "wsNames": { "1": "穿刺", "2": "中毒" },
+  "weaponSets": [
+    { "id": 31755, "ws": 1, "zh": "穿刺层数 +5", "en": "+5 max Impales", "top": "19/22" },
+    { "id": 18357, "ws": 1, "zh": "提取穿刺后穿刺更强", "en": "Impale magnitude per extracted Impale", "top": "17/22" },
+    { "id": 43677, "ws": 2, "zh": "毒伤 +25%", "en": "+25% poison magnitude", "top": "17/22" },
+    { "id": 36085, "ws": 2, "zh": "中毒持续时间", "en": "poison duration", "top": "14/22" },
+    { "id": 63365, "ws": 2, "zh": "多提取穿刺的几率", "en": "extra Impale extraction chance", "top": "19/22" }
+  ],
+  "ascendancy": {
+    "name": "Assassin",
+    "remove": [42596, 22050],
+    "alternatives": [19530, 11312],
+    "zh": "理由：前 22 名没人点 Lethal Venom，它限制普通毒的层数，和 Building Toxins 冲突。",
+    "en": "0/22 top players take Lethal Venom; it limits non-Necrotic poisons and clashes with Building Toxins. Optional respec to First Blood or Into the Shadows.",
+    "altTop": { "19530": "9/22, grants Bloodstalker", "11312": "9/22, grants Into the Shadows" }
+  }
+}

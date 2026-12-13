@@ -1,0 +1,25 @@
+{
+  "league": "",
+  "build": "",
+  "profile": "example",
+  "pobDir": "",
+  "buildsDir": "",
+  "ninjaLeague": "",
+  "_说明": "Solved Exile 导出设置见 references/01-setup.md。build 指向备用 PoB2 存档，profile 指向个人评分文件名（不含 .json）。",
+  "solvedExile": {
+    "folders": [],
+    "baseNames": [],
+    "baseClass": "",
+    "ascendancy": "",
+    "minLevel": 1,
+    "baseline": "",
+    "bridge": {
+      "folder": "",
+      "character": "",
+      "classLabels": [],
+      "enabled": false,
+      "allowDiscardAfterBackup": false,
+      "approvedTitles": []
+    }
+  }
+}

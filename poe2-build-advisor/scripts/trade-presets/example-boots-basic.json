@@ -1,0 +1,14 @@
+{
+  "name": "示例·鞋子宽松版：移速 ≥25% + 生命 ≥70；55 级、属性需求有上限；只看能直接购买的；不限价",
+  "category": "armour.boots",
+  "maxLevel": 55,
+  "maxStr": 90,
+  "maxDex": 85,
+  "maxInt": 55,
+  "status": "instant",
+  "and": [
+    { "stat": "#% increased Movement Speed", "min": 25 },
+    { "stat": "# to maximum Life", "min": 70 }
+  ],
+  "note": "宽松版只设硬性最低值，适合先看看市场有多少货；给玩家推荐时用 strict 版 + trade-rank 排名"
+}

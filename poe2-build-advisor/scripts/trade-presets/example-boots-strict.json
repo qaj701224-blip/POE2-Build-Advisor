@@ -1,0 +1,27 @@
+{
+  "name": "示例·鞋子严格版：移速 ≥25% + 按 example 评分标准加权总分 ≥250；55 级、属性需求有上限；只看能直接购买的；不限价（按价格从低到高排）",
+  "category": "armour.boots",
+  "maxLevel": 55,
+  "maxStr": 90,
+  "maxDex": 85,
+  "maxInt": 55,
+  "status": "instant",
+  "and": [
+    { "stat": "#% increased Movement Speed", "min": 25 }
+  ],
+  "weight": {
+    "min": 250,
+    "stats": [
+      { "stat": "# to maximum Life", "w": 1 },
+      { "stat": "#% increased Movement Speed", "w": 4 },
+      { "stat": "+# total to Strength", "w": 2 },
+      { "stat": "+# total to Intelligence", "w": 1 },
+      { "stat": "+# total to Dexterity", "w": 0.3 },
+      { "stat": "# Life Regeneration per second", "kind": "explicit", "w": 3 },
+      { "stat": "# to maximum Mana", "kind": "explicit", "w": 0.3 },
+      { "stat": "Gain # Mana per enemy killed", "w": 0.8 },
+      { "stat": "#% total to Chaos Resistance", "w": 0.6 }
+    ]
+  },
+  "note": "maxLevel、属性需求上限、weight.min 都要按玩家情况改：等级 = 当前等级，属性上限按 char-report 的属性保守填，min 调到结果 20~50 件"
+}

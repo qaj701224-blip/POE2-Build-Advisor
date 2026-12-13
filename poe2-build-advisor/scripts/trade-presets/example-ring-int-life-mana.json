@@ -1,0 +1,18 @@
+{
+  "name": "示例·戒指：智力 ≥12（替换掉的旧戒指在撑某件装备的智力需求时用）+ 生命 ≥60 + 补蓝三选一；只看能直接购买的；不限价",
+  "category": "accessory.ring",
+  "maxLevel": 55,
+  "status": "instant",
+  "and": [
+    { "stat": "+# total to Intelligence", "min": 12 },
+    { "stat": "# to maximum Life", "min": 60 }
+  ],
+  "count": [
+    { "min": 1, "stats": [
+      { "stat": "# to maximum Mana", "min": 40 },
+      { "stat": "Leech #% of Physical Attack Damage as Mana", "min": 2 },
+      { "stat": "Gain # Mana per enemy killed", "min": 10 }
+    ] }
+  ],
+  "note": "智力下限来自 char-report 的 \"拿掉会不会出问题\"：拿掉旧戒指后智力差多少，就把下限设成差值再加一点余量"
+}

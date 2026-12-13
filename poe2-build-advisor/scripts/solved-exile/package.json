@@ -1,0 +1,7 @@
+{
+  "name": "poe2-solved-exile-export",
+  "private": true,
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}
