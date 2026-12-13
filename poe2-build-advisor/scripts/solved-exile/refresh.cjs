@@ -3,7 +3,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {spawn,spawnSync}=require('node:child_process');
 const {sync,cfg,directory,getPair}=require('./bridge.cjs');
 const host='127.0.0.1',port=38675,origin='http://'+host+':'+port;
-const stages={backup:'正在导出当前临时构筑',secured:'已读回并校验本机备份',priorSecured:'已核对同名临时构筑，继续载入',listRefresh:'已请求刷新角色列表',listReady:'角色列表已就绪',listCurrent:'没有单独刷新列表，接下来从账号重新导入实装',connecting:'扩展已连接',opening:'正在打开 Solved Exile',editor:'正在加载编辑器',builds:'正在打开构筑导入页',characters:'正在查找已登记的角色',identified:'已定位目标角色',importing:'正在从账号导入角色',relic:'已识别部族遗物 22820 提示',exporting:'正在提取构筑代码'};
+const stages={notice:'网站已导入部分内容，缺失项将标注在报告中',backup:'正在导出当前临时构筑',secured:'已读回并校验本机备份',priorSecured:'已核对同名临时构筑，继续载入',listRefresh:'已请求刷新角色列表',listReady:'角色列表已就绪',listCurrent:'没有单独刷新列表，接下来从账号重新导入实装',connecting:'扩展已连接',opening:'正在打开 Solved Exile',editor:'正在加载编辑器',builds:'正在打开构筑导入页',characters:'正在查找已登记的角色',identified:'已定位目标角色',importing:'正在从账号导入角色',relic:'已识别部族遗物 22820 提示',exporting:'正在提取构筑代码'};
 const errors={BACKUP:'旧构筑备份未通过核验，保留原构筑。',LIST:'网站未确认角色列表就绪。',CHANGED:'操作期间原构筑发生变化或存在手动操作，已停止。',
   NOT_INSTALLED:'当前 Chrome 用户未响应，请加载扩展或确认使用了正确的 Chrome 用户。',DISCONNECT:'扩展连接中断。',INVALID:'扩展未通过本机签名校验。',BUSY:'已有一次更新进行中。',CANCELLED:'已取消。',TIMEOUT:'本次操作超时，未更新。',CONTROL:'无法连接扩展。',NAVIGATION:'专用网页已关闭或发生跳转。请确认登录状态。',LOGIN:'请先在这个 Chrome 用户中登录 Solved Exile 并完成游戏账号授权。',AUTH:'请亲自完成登录或网站验证。',RATE:'网站要求稍后再试。本次已停止。',OVERWRITE:'网页要求覆盖或丢弃内容，已停止。',WRONG_CLASS:'角色职业无法核对。请确认升华，并把网页显示的职业别名填入 bridge.classLabels。',NO_CHARACTER:'导入列表中找不到指定角色，检查联赛和当前账号。',AMBIGUOUS:'发现多个同名选项，未自动选取。',EDITOR:'未能加载 PoE2 编辑器。',WELCOME:'欢迎弹窗无法确认。',BUILDS:'找不到构筑菜单。',IMPORT:'找不到导入项。',GAME:'未找到 PoE2 选项。',DISABLED:'操作按钮当前不可用。',UNSAFE_BUTTON:'操作目标无法确认，已停止。',NO_CONFIRMATION:'未确认成功重新导入，保留上次快照。',TARGET_LAYOUT:'已找到目标角色，但无法确定导入按钮。',PARTIAL:'网站报告未识别的缺失内容，请查看专用标签。',IMPORT_FAILED:'网站提示导入失败。',SHARE:'未找到分享菜单。',EXPORT:'找不到构筑代码选项。',CODE:'未读到完整构筑代码。',LEVEL:'角色等级或网页等级不一致。',LEVEL_REGRESSION:'新快照等级低于历史记录，已跳过。',CLASS:'职业或升华不符。',SLOT:'装备槽引用缺失。',IDENTITY:'角色标识不匹配。',INCOMPLETE:'缺少武器、天赋或技能。',INVALID_XML:'没有通过 PoE2 XML 校验。',LAYOUT:'网页布局不符合预期。',CONFIG:'本机角色配置不完整。',INVALID_RESULT:'没有收到有效的导出。',VALIDATOR:'本机验证脚本未能执行。',FILE:'写入失败，未覆盖原存档。'};
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -29,7 +29,7 @@ function saveBuild(message,output=sync.folder,backup=false) {
     for(const [k,v] of Object.entries(message.stats||{})) if(/^(?:life|mana|spirit|es|armour|evasion|fire|cold|lightning|chaos|str|dex|int|lifeRegen|manaRegen)$/.test(k)&&typeof v==='string'&&/^[-+−\d.,%/]{1,32}$/.test(v))stats[k]=v;
     const dt=new Date(),ts=dt.toISOString(),when=ts.replace(/\D/g,'');
     const base=path.join(output,backup?'before-'+when:sync.character+' ('+when+')');
-    const data={source:backup?'Solved Exile local backup':'Solved Exile',character:backup?message.title:sync.character,at:ts,sha256:digest(raw),...summary,partial22820:!!message.partial,listedLevel:!backup&&Number.isInteger(message.listedLevel)?message.listedLevel:null,stats};
+    const data={source:backup?'Solved Exile local backup':'Solved Exile',character:backup?message.title:sync.character,at:ts,sha256:digest(raw),...summary,partial22820:!!message.partial,importNotice:typeof message.importNotice==='string'?message.importNotice.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,1500):'',listedLevel:!backup&&Number.isInteger(message.listedLevel)?message.listedLevel:null,stats};
     fs.writeFileSync(base+'.stats.json',JSON.stringify(data,null,2)+'\n',{flag:'wx'});
     fs.copyFileSync(tmp,base+'.xml',fs.constants.COPYFILE_EXCL);
     if(digest(fs.readFileSync(base+'.xml'))!==data.sha256)throw Error(backup?'BACKUP':'FILE');
@@ -90,7 +90,7 @@ async function execute({mode='refresh',open=launch,output=sync.folder,log=consol
   const validLabels=a=>Array.isArray(a)&&a.length<=24&&a.every(v=>typeof v==='string'&&v.trim()&&v.length<=128);
   if(!validLabels([name])||!validLabels(aliases)||!validLabels(titles)||!Number.isInteger(cfg.minLevel)||cfg.minLevel<1||cfg.minLevel>100)throw Error(errors.CONFIG);
   const classLabels=[...new Set([name,...(name==='Knight'?['骑士','騎士']:[]),...aliases])];
-  const job={mode,nonce,time:Date.now(),character:sync.character,minLevel:cfg.minLevel,ascendancy:cfg.ascendancy,classLabels,backupAllowed:mode==='refresh'&&sync.allowDiscardAfterBackup===true&&titles.length>0,allowedTitles:titles};
+  const job={mode,nonce,time:Date.now(),character:sync.character,minLevel:cfg.minLevel,ascendancy:cfg.ascendancy,classLabels,backupAllowed:mode==='refresh'&&sync.allowDiscardAfterBackup===true&&titles.length>0,allowedTitles:titles,allowImportNotice:mode==='refresh'&&sync.allowImportNotice===true};
   const signature=crypto.sign('sha256',Buffer.from(JSON.stringify(job)),privateKey).toString('base64');
   const nonceCsp=crypto.randomBytes(16).toString('hex');
   const shell=html(id,{job,signature},nonceCsp);

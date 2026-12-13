@@ -72,6 +72,7 @@ $res=foreach($v in $ele.Keys){
 $fixed=(& "$PSScriptRoot\char-report.ps1" -Build $Build -XmlOnly | Where-Object {$_ -match '^已识别装备固定抗性'} | Select-Object -First 1) -replace '^.*?：',''
 $fixed=$fixed -replace '(\d+)','$1%' -replace '\s{2,}','　'
 $hint=if($meta.partial22820){"<p class='note'>网站未计入任务奖励 22820「部族遗物」。咒符槽、充能和持续时间以游戏为准。</p>"}else{''}
+if($meta.importNotice){$hint+="<p class='note'>模拟面板可能不完整。$(ConvertTo-SafeLabel $meta.importNotice)</p>"}
 $link=[Uri]::EscapeDataString($src.Name)
 $path=Join-Path $here '最新BD.html'
 $marker='<!-- poe2-build-advisor local-report-v1 -->'

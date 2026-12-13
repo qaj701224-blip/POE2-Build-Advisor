@@ -31,14 +31,16 @@
     !!document.querySelector('iframe[src*="challenges.cloudflare.com"]');
   const stop=reason=>{throw new Error(reason)};
   const stage=s=>{lastStage=s;emit({stage:s})};
-  function guard(){
+  let dialogInfo={};
+  function guard(importNavigation=false){
     if(!live)stop('CANCELLED');
     if(gate())stop('AUTH');
     const alerts=select('[role=alert],[role=alertdialog],[role=dialog]').map(text).join(' ');
     if(/rate limit|too many requests|请求过于频繁|请求过多|频率限制/i.test(alerts))stop('RATE');
     // “我的构筑”面板会在列表行显示“未保存的更改”，那只是文件状态。
     const destructive=/^(?:(?:Yes,? )?(?:Discard(?: changes| and continue)?|Overwrite(?: this build)?|Replace(?: current build)?|Don't save)|(?:确认|确定|仍要|继续)?(?:丢弃|放弃)(?:并继续|更改|修改|变更|未保存的更改)?|(?:确认|确定|仍要|继续)?(?:覆盖|替换)(?:当前|已有|原有)?(?:构筑|构建|存档)?|不保存并继续)$/i;
-    for(const dialog of select('[role=alertdialog],[role=dialog],dialog')){
+    const dialogs=select('[role=alertdialog],[role=dialog],dialog');
+    for(const dialog of dialogs){
       if(find(destructive,dialog)||/are you sure.{0,32}(?:discard|overwrite|replace)|(?:是否|确定要|确认要|将会)(?:.{0,20})(?:覆盖|丢弃|放弃更改)|未保存的更改将(?:会)?丢失|unsaved changes will be lost/i.test(text(dialog))){
         const title=backupTitle, words=text(dialog);
         const titles=title&&['“'+title+'”','"'+title+'"','「'+title+'」','‘'+title+'’',"'"+title+"'"].some(t=>words.includes(t));
@@ -50,19 +52,37 @@
         if(lastStage==='importing' && correctPrompt && verifiedBackup && allowDiscard && !intervened && !usedBackup && live) {
           usedBackup=true;stage('priorSecured');discard[0].click();continue;
         }
+        // 只报告匹配类别，不传出弹窗正文、构筑名或账号。
+        const actions=all(destructive,dialog),tabs=all(input,dialog);
+        const info={
+          listPanel:!!find(/^(?:New folder|新建文件夹|Trash|回收站)$/i,dialog),
+          importCount:tabs.length,actionCount:actions.length,
+          discardOnly:actions.length>0&&actions.every(b=>/^(?:放弃|丢弃|Discard)(?:更改|修改|变更| changes)?$/i.test(text(b))),
+          cancelAction:!!find(/^(?:取消|Cancel|保存后加载|Save (?:and|&) load)$/i,dialog),
+          warningText:/are you sure|是否|确定要|确认要|将会|丢失|will be lost|lose these changes|overwrite|replace|覆盖|替换/i.test(words)
+        };
+        // 只准离开文件列表。读取和点击时各核验一次，后续操作不继承例外。
+        const tab=tabs[0];
+        if(lastStage==='builds'&&importNavigation&&dialogs.length===1&&dialog.getAttribute('role')==='dialog'&&
+           info.listPanel&&info.discardOnly&&!info.cancelAction&&!info.warningText&&
+           (actions.length>1||(find(/^(?:New folder|新建文件夹)$/i,dialog)&&find(/^(?:Trash|回收站)$/i,dialog)))&&
+           tabs.length===1&&all(input).length===1&&find(poe2,dialog)&&
+           input.test(text(tab))&&!matches(tab,destructive)&&!tab.closest('a,form')&&
+           (importNavigation===true||importNavigation===tab))continue;
+        dialogInfo=info;
         stop('OVERWRITE');
       }
     }
     if(/sign in again|session (?:has )?expired|重新登录|登录已过期|登录状态已失效/i.test(alerts)) stop('AUTH');
   }
   const pause=ms=>new Promise(resolve=>{timer=setTimeout(resolve,ms)});
-  async function until(fn,limit,err) {
+  async function until(fn,limit,err,importNavigation=false) {
     const end=Date.now()+limit;
-    do {guard(); const v=fn();if(v)return v;await pause(240)} while(Date.now()<end);
+    do {guard(importNavigation); const v=fn();if(v)return v;await pause(240)} while(Date.now()<end);
     stop(err);
   }
-  function tap(b) {
-    guard();
+  function tap(b,importNavigation=false) {
+    guard(importNavigation?b:false);
     if(!visible(b)||b.disabled||b.getAttribute('aria-disabled')==='true')stop('DISABLED');
     if(b.closest('a[href],form[action]')||matches(b,auth)||matches(b,/^(?:Save|Delete|Replace|Overwrite|Log in|Sign in|Copy link|保存|删除|发布|替换|覆盖|登录|复制链接|添加到此构筑)(?:\b|$)/i))stop('UNSAFE_BUTTON');
     b.scrollIntoView({block:'nearest',inline:'nearest'});b.click();
@@ -122,7 +142,7 @@
   function detail(name) {
     if(gate())return {};
     const pane=accountPane()||document;
-    const tags={};
+    const tags={...dialogInfo};
     for(const [key,re] of Object.entries({builds:head,import:input,poe2,auth,newImport,share,more,showCode,confirm:/^(?:OK|确定|确认|Got it)$/i,refresh:/refresh character|re-?import|刷新角色|重新导入/i,choose:/^(?:Select character|选择角色|选择联赛|Select league)$/i})){
       if(find(re))tags[key]=true;
     }
@@ -227,8 +247,8 @@
     const before=getEditor();
     stage('builds');
     if(!find(input))tap(await until(()=>find(head),5000,'BUILDS'));
-    const tab=await until(()=>find(input),6500,'IMPORT');
-    if(tab.getAttribute('aria-selected')!=='true'||!importReady())tap(tab);
+    const tab=await until(()=>find(input),6500,'IMPORT',true);
+    if(tab.getAttribute('aria-selected')!=='true'||!importReady())tap(tab,true);
     await pause(400);
     const game=await until(()=>importReady()&&find(poe2),6500,'GAME');
     if(game.getAttribute('aria-selected')!=='true' && game.getAttribute('aria-pressed')!=='true')tap(game);
@@ -255,17 +275,29 @@
     const oldTitle=text(find(head));
     if(verifiedBackup&&intervened)stop('CHANGED');
     stage('importing');tap(hit);
-    let clickedAgain=false,ack=false,finishedAt=0,confirmed=false,level=0;
+    let clickedAgain=false,ack=false,finishedAt=0,confirmed=false,level=0,importNotice='';
     await pause(680);
     await until(()=>{
       const body=document.body.innerText;
       if(/could not be imported|failed to import|error importing|导入失败|无法导入此构筑|计算服务器无法|server could not be reached/i.test(body))stop('IMPORT_FAILED');
       if(/已导入[,\s，]*但缺少部分内容|imported.{0,30}(?:missing|skipped|incomplete|not counted|with issues|omitted|couldn.t)/i.test(body)){
-        if(!/\b22820\b/.test(body)||!/有\s*1\s*个部分|1 (?:part|thing|item|entry|passive)\b/i.test(body))stop('PARTIAL');
         if(!ack){
-          const ok=find(/^(?:OK|确定|Got it|Okay|Understood|知道了)$/i);
-          if(!ok)stop('PARTIAL');
-          ack=true;partial=true;confirmed=true;tap(ok);stage('relic');
+          const dialogs=select('[role=alertdialog],[role=dialog],dialog');
+          if(dialogs.length!==1||intervened)stop('PARTIAL');
+          const box=dialogs[0],notice=text(box);
+          const ok=all(/^(?:OK|确定|Got it|Okay|Understood|知道了)$/i,box);
+          const result=/已导入[,\s，]*但缺少部分内容|imported.{0,30}(?:missing|skipped|incomplete|not counted|with issues|omitted|couldn.t)/i;
+          const unsafe=/保存|放弃|覆盖|替换|删除|取消|登录|授权|是否|继续操作|discard|overwrite|replace|delete|cancel|\bsave\b|sign in|log in|authorize|are you sure/i;
+          if(!result.test(notice)||unsafe.test(notice)||find(unsafe,box)||ok.length!==1||
+             !/^(?:OK|确定|Got it|Okay|Understood|知道了)$/i.test(text(ok[0]))||
+             ok[0].closest('a,form')||select('input,textarea,select,[contenteditable=true]',box).length)stop('PARTIAL');
+          partial=/\b22820\b/.test(notice);
+          const known=partial&&/有\s*1\s*个部分|\b1 (?:part|thing|item|entry|passive)\b/i.test(notice);
+          if(!known&&job.allowImportNotice!==true)stop('PARTIAL');
+          importNotice=notice.slice(0,1500);
+          ack=box;confirmed=true;tap(ok[0]);stage(known?'relic':'notice');
+        }else if(!visible(ack)||text(ack).slice(0,1500)!==importNotice){
+          stop('PARTIAL');
         }
         return false;
       }
@@ -290,7 +322,7 @@
     const values=stats();
     stage('exporting');
     const code=await exportCode(false);
-    guard();emit({code,level,stats:values,partial,listedLevel:expectedLevel});
+    guard();emit({code,level,stats:values,partial,importNotice,listedLevel:expectedLevel});
   }
   port.onMessage.addListener(async job=>{
     if(initiated&&live&&job.verifiedBackup===true&&lastStage==='backup'){verifiedBackup=true;return}

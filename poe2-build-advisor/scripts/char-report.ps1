@@ -35,6 +35,7 @@ if (!$ApiOnly) {
         if ($data.source -ne 'Solved Exile' -or $data.character -ne $Poe2Cfg.solvedExile.bridge.character -or [int]$data.level -ne [int]$b.level -or $data.sha256 -ne (Get-FileHash -LiteralPath $buildPath -Algorithm SHA256).Hash) { throw '网页记录与 XML 不匹配' }
         $localTime = ([DateTimeOffset]$data.at).ToLocalTime()
         "网站重新导入完成  $($localTime.ToString('yyyy-MM-dd HH:mm:ss zzz'))  $($data.character)  时间为网页读取时刻。"
+        if ($data.importNotice) { "网站导入提示（模拟面板可能不完整） $($data.importNotice)" }
         if ($data.partial22820) { '网站提示 22820 部族遗物奖励未计入，检查咒符槽和实际效果。' }
         $fields = [ordered]@{life='生命';mana='魔力';spirit='精魂';es='能量护盾';str='力';dex='敏';int='智';lifeRegen='生命秒回';manaRegen='魔力秒回';armour='护甲';evasion='闪避';fire='火抗';cold='冰抗';lightning='电抗';chaos='混沌抗'}
         $readings = foreach ($k in $fields.Keys) {

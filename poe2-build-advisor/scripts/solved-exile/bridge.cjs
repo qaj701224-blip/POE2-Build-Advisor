@@ -24,7 +24,7 @@ function getPair(setup=false) {
 function install(){
   const {key,id}=getPair(true);
   const manifest={
-    manifest_version:3,name:'PoE2 角色更新助手',short_name:'PoE2 BD',version:'1.0.4',
+    manifest_version:3,name:'PoE2 角色更新助手',short_name:'PoE2 BD',version:'1.0.5',
     description:'仅应本机已签名请求，在 Solved Exile 的独立标签页导入指定 PoE2 角色。不会登录、发布或覆盖构筑。',
     key,
     background:{service_worker:'worker.js'},

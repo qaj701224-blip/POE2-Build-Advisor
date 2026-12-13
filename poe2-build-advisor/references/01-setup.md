@@ -25,6 +25,8 @@
 
 ## 2. 配置与预检
 
+- 扩展 1.0.5 起，只有玩家明确允许后才在本机设置 `solvedExile.bridge.allowImportNotice` 为 `true`。它允许在已导入但部分内容未计入的结果框中点唯一的「确定」，将提示文本（最多 1500 个字符）写入本地统计与 HTML。必须说明缺失项，不能把未计入的天赋当作玩家未点。默认只处理既有的单项 22820 提示。保存、覆盖和其他确认仍由原有规则处理。
+
 - config.json 的 solvedExile.folders 是允许的本机直接目录数组，baseNames 是确定的文件名数组，不带扩展名和编号。baseClass、ascendancy、minLevel 用于防止串档。默认选择时间最新的有效候选，等级下降时停止。数据库变更或角色改名需要重核。个人资料请留在本机，外发时只分享公开仓库链接。
 - league 必须是交易联赛英文名，ninjaLeague 可覆盖网址代号，profile 是 scripts/profiles 下的文件名（不含 .json）。pobDir 指向 PoB2 安装目录，buildsDir 指向备用存档目录，build 是备用文件名。未指定时只接受唯一存档。
 - `& .\scripts\setup-check.ps1` 检查本地依赖，-Online 另检查 GitHub。PowerShell 5.1 或 7 可运行本地报告，Node.js 20+ 用于本地评分及链接导出，后者额外需要 Chrome 和 scripts/solved-exile 下的 playwright-core（缺失时在该目录执行 `npm ci --ignore-scripts --no-audit --no-fund`）。不要关闭沙盒或批量解锁脚本。

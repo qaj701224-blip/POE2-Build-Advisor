@@ -71,9 +71,9 @@ chrome.runtime.onConnect.addListener(page=>{
     if(m.error){t.finish(m);return;}
     if(m.inspected && t.job.mode==='inspect'){t.closable=true;t.finish({inspected:true});return;}
     if(t.job.mode==='refresh'&&typeof m.code==='string'&&m.code.length<5*1024*1024){
-      t.closable=true;t.finish({code:m.code,level:m.level,partial:!!m.partial,stats:m.stats||{},listedLevel:m.listedLevel});return;
+      t.closable=true;t.finish({code:m.code,level:m.level,partial:!!m.partial,importNotice:m.importNotice,stats:m.stats||{},listedLevel:m.listedLevel});return;
     }
     t.finish({error:'INVALID_RESULT'});
   });
-  page.postMessage({mode:t.job.mode,character:t.job.character,minLevel:t.job.minLevel,ascendancy:t.job.ascendancy,classLabels:t.job.classLabels,backupAllowed:t.job.backupAllowed,allowedTitles:t.job.allowedTitles});
+  page.postMessage({mode:t.job.mode,character:t.job.character,minLevel:t.job.minLevel,ascendancy:t.job.ascendancy,classLabels:t.job.classLabels,backupAllowed:t.job.backupAllowed,allowedTitles:t.job.allowedTitles,allowImportNotice:t.job.allowImportNotice===true});
 });

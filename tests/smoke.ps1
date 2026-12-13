@@ -15,7 +15,7 @@ $out = Join-Path $work '角色 快照'
 $initial = Join-Path $work 'Example (1).xml'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $vars = @{}
-foreach ($v in 'NODE_PATH','LOCALAPPDATA','CODEX_HOME','POE2_ADVISOR_TEST') { $vars[$v] = [Environment]::GetEnvironmentVariable($v,'Process') }
+foreach ($v in 'NODE_PATH','LOCALAPPDATA','CODEX_HOME','POE2_ADVISOR_TEST','PLAYWRIGHT_BROWSERS_PATH') { $vars[$v] = [Environment]::GetEnvironmentVariable($v,'Process') }
 function Assert-Result($Condition, [string]$Reason) { if (!$Condition) { throw $Reason } }
 function Expect-Failure([scriptblock]$Action, [string]$Pattern) {
   try { & $Action | Out-Null }
@@ -37,6 +37,10 @@ Training Boots</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot nam
 if (Test-Path -LiteralPath $work) { throw '临时目录冲突。' }
 [void][IO.Directory]::CreateDirectory($work)
 try {
+  # 在隔离本机配置之前固定测试浏览器的安装路径，测试仍使用临时用户目录。
+  if ($Browser -and !$env:PLAYWRIGHT_BROWSERS_PATH) {
+    $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:LOCALAPPDATA 'ms-playwright'
+  }
   $env:LOCALAPPDATA = Join-Path $work 'Local'
   $env:CODEX_HOME = Join-Path $work 'Codex'
   $env:POE2_ADVISOR_TEST = 'isolated'
@@ -82,6 +86,7 @@ try {
   [IO.File]::WriteAllText($next,$nextXml,$utf8)
   [IO.File]::SetLastWriteTimeUtc($initial,[DateTime]::UtcNow.AddMinutes(-30))
   $info=@{source='Solved Exile';character='DemoHero';at=[DateTime]::UtcNow.ToString('o');level=41;sha256=(Get-FileHash -LiteralPath $next).Hash;stats=@{life='850';fire='34%/75%';cold='40%/75%'}}
+  $info.importNotice='未计入 12345 <example>'
   $meta=[IO.Path]::ChangeExtension($next,'stats.json')
   [IO.File]::WriteAllText($meta,($info | ConvertTo-Json),$utf8)
   $result = (& $read -XmlOnly -Details) -join [Environment]::NewLine
@@ -91,6 +96,7 @@ try {
   & $view | Out-Null
   $report = Join-Path $out '最新BD.html'
   $html = [IO.File]::ReadAllText($report)
+  Assert-Result ($html.Contains('12345 &lt;example&gt;') -and $result.Contains('12345 <example>')) '缺失项未显示或未转义'
   Assert-Result ($html.Contains('Pathfinder') -and $html.Contains('Example Bow') -and !$html.Contains('<script>') -and $html.Contains('&lt;script&gt;')) 'HTML 内容或转义有误'
   [IO.File]::WriteAllText($next,$nextXml + ' ',$utf8)
   Expect-Failure { & $view } '校验'

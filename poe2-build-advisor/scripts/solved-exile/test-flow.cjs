@@ -26,6 +26,11 @@ function render({name,code,scenario,beforeCode}){
   }
   function builds(){
     zone.innerHTML='<div role="dialog">尚未保存 未保存的更改 <button id="tab">导入</button><button>新建文件夹</button><button>Path of Exile 2</button><button>保存</button>'+(scenario==='guarded'?buttons('丢弃更改'):'')+'</div>';
+    if(['back','foreign','warning','duplicateTab','replaceList','alias'].includes(scenario)){
+      zone.firstChild.insertAdjacentHTML('beforeend',buttons('回收站')+buttons('放弃').repeat(scenario==='alias'?1:3)+
+        (scenario==='warning'?'未保存的更改将会丢失'+buttons('取消'):scenario==='duplicateTab'?buttons('导入'):scenario==='replaceList'?buttons('覆盖'):''));
+      for(const b of zone.querySelectorAll('button:not(#tab)'))b.onclick=()=>console.error('BAD_TARGET');
+    }
     zone.querySelector('#tab').onclick=listing;
   }
   function listing(){
@@ -46,7 +51,14 @@ function render({name,code,scenario,beforeCode}){
   function finish(){
     imported=true;zone.replaceChildren();editor(true);
     pop.innerHTML='<div role="dialog">已导入,但缺少部分内容 有 1 个部分无法导入,未计入数值 天赋 22820<button>确定</button></div>';
-    pop.querySelector('button').onclick=()=>pop.replaceChildren();
+    if(scenario.startsWith('notice')){
+      pop.firstChild.innerHTML='已导入，但缺少部分内容 有 2 个部分无法导入，未计入数值 天赋 12345、67890<button>确定</button>'+
+        (scenario==='noticeUnsafe'?buttons('保存后加载'):'');
+    }
+    pop.querySelector('button').onclick=()=>{
+      if(['noticeUnsafe','noticeOff'].includes(scenario))console.error('BAD_TARGET');
+      pop.replaceChildren();
+    };
   }
   document.body.append(header,zone,pop);editor(old);
 }
@@ -74,20 +86,26 @@ function mock(scenario){
    ctx.on('page',p=>p.on('pageerror',e=>console.error('page',e.message.slice(0,120))));
    await new Promise(r=>setTimeout(r,550));
    async function open(url){const p=await ctx.newPage();await p.goto(url)}
-   for(const k of (process.argv.slice(2).length?process.argv.slice(2):['defaultGuard','alias','back','foreign','badbackup','guarded','wrongclass','ambiguous','similar'])){
+   for(const k of (process.argv.slice(2).length?process.argv.slice(2):['noticeOn','noticeOff','noticeUnsafe','defaultGuard','alias','back','foreign','badbackup','guarded','warning','duplicateTab','replaceList','wrongclass','ambiguous','similar'])){
+     sync.allowImportNotice=['noticeOn','noticeUnsafe'].includes(k);
      sync.allowDiscardAfterBackup=['back','foreign','badbackup'].includes(k);
      sync.approvedTitles=['Demo Pathfinder'];
      kind=k;const prevClicks=clicked,prevConfirm=replaced,prevRefreshed=refreshed;
      const result=await execute({mode:'refresh',open,output,timeoutMs:29000,log:m=>console.log(m)});
      console.log(k,result.error||result.title, result.info||result.data?.stats);
-     assert.equal(wrong,0);assert.equal(clicked-prevClicks,['ok','badge','back','foreign','defaultGuard','alias'].includes(k)?1:0);
+     assert.equal(wrong,0);assert.equal(clicked-prevClicks,k.startsWith('notice')||['ok','badge','back','foreign','defaultGuard','alias'].includes(k)?1:0);
      assert.equal(replaced-prevConfirm,k==='back'?1:0);
      if(k==='back') {assert.equal(refreshed-prevRefreshed,1);assert.ok(result.data.prior);assert.ok(fs.readFileSync(result.data.prior,'utf8').includes('Original Sword'));}
-     if(['ok','badge','back','alias'].includes(k)){
+     if(k==='noticeOn'){
+       assert.ok(result.ok);assert.equal(result.data.partial22820,false);
+       assert.match(result.data.importNotice,/12345、67890/);
+     }else if(k.startsWith('notice')){
+       assert.equal(result.error,'PARTIAL');
+     }else if(['ok','badge','back','alias'].includes(k)){
        assert.ok(result.ok);assert.equal(fs.readFileSync(result.data.file,'utf8'),xml);
        assert.equal(result.data.partial22820,true);assert.equal(result.data.stats.spirit,'0/60');
        assert.equal(result.data.groups,1);assert.equal(result.data.listedLevel,98);assert.equal(result.data.stats.cold,'-37%/75%');
-     }else assert.equal(result.error,k==='ambiguous'?'AMBIGUOUS':['guarded','foreign','defaultGuard'].includes(k)?'OVERWRITE':k==='wrongclass'?'WRONG_CLASS':k==='badbackup'?'BACKUP':'NO_CHARACTER');
+     }else assert.equal(result.error,k==='ambiguous'?'AMBIGUOUS':['guarded','foreign','defaultGuard','warning','duplicateTab','replaceList'].includes(k)?'OVERWRITE':k==='wrongclass'?'WRONG_CLASS':k==='badbackup'?'BACKUP':'NO_CHARACTER');
      console.log('PASS',k);
    }
    assert.throws(()=>saveBuild({level:99,code:pack('<!DOCTYPE x>'+xml)},output),/INVALID_XML/);
