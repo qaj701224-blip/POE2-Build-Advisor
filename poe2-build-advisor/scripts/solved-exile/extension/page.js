@@ -6,7 +6,8 @@
   let live=true,initiated=false,lastStage='opening',timer,partial=false;
   port.onDisconnect.addListener(()=>{live=false;clearTimeout(timer);removeEventListener('pointerdown',onTouch,true);removeEventListener('keydown',onTouch,true)});
   let allowDiscard=false,verifiedBackup=false,backupTitle='',usedBackup=false,intervened=false;
-  const onTouch=e=>{if(e.isTrusted)intervened=true};
+  let saveTitle='',saving=null;
+  const onTouch=e=>{if(e.isTrusted&&!intervened){intervened=true;emit({touched:true})}};
   const emit=m=>{if(live)port.postMessage(m)};
   const norm=t=>String(t??'').replace(/\s+/g,' ').trim();
   const text=e=>norm(e?.innerText);
@@ -32,6 +33,38 @@
   const stop=reason=>{throw new Error(reason)};
   const stage=s=>{lastStage=s;emit({stage:s})};
   let dialogInfo={};
+  function savePromptName(words){
+    const body=norm(words.replace(/[\u200b-\u200f\ufeff]/g,'')).replace(/^(?:未保存的更改\s*)+/,'')
+      .replace(/(?:\s*(?:取消|放弃|保存后加载)){3}$/, '').trim();
+    const m=body.match(/^[“"「‘'＂『](.+?)[”"」’'＂』]\s*有未保存的更改[。.！!]\s*加载另一个构筑将丢失这些更改[。.！!]?$/);
+    return m?norm(m[1]):'';
+  }
+  // 仅在本次工具栏同步、校验过原构筑后处理单个同名确认框。绝不改变角色选择。
+  let lastPrompt='',syncJob=null,approvedDialog=null,overwriteDone=false,keepDone=false;
+  function syncDialog(dialog){
+    if(!syncJob||!verifiedBackup||!live||intervened||dialog.getAttribute('role')!=='alertdialog')return false;
+    if(dialog===approvedDialog&&text(dialog)===lastPrompt)return true;
+    if(select('input,textarea,[contenteditable=true],a,form',dialog).length)return false;
+    const name=syncJob.character,buttons=select(controls,dialog),fields=select('select',dialog);
+    const ps=select('p',dialog);
+    if(buttons.length!==2||ps.length!==1||buttons.some(b=>b.tagName!=='BUTTON'||b.disabled||b.getAttribute('aria-disabled')==='true'))return false;
+    const exact=(a,b)=>text(buttons[0])===a&&text(buttons[1])===b;
+    const question=text(ps[0]);
+    let step;
+    if(!overwriteDone&&syncJob.confirmSync===true&&lastStage==='syncing'&&
+      (dialog.closest('[data-testid="desk-character-sync-confirm"]')||dialog.querySelector('[data-testid="desk-character-sync-confirm"]'))&&buttons[1].matches('[data-testid="confirm-dialog-ok"]')&&
+      ((question==='使用 '+name+' 最新的装备、技能和天赋树覆盖当前角色？'&&exact('取消','覆盖并同步'))||
+       (question==='Overwrite current character with the latest items, skills, and passive tree for '+name+'?'&&exact('Cancel','Overwrite & sync')))){
+      if(fields.length>1||fields.some(f=>!f.matches('[data-testid="desk-character-sync-select"]')||f.value!==name))return false;
+      overwriteDone=true;step='syncConfirmed';
+    }else if(overwriteDone&&!keepDone&&syncJob.keepSyncConfigs===true&&lastStage==='syncConfirmed'&&!fields.length&&
+      ((question==='同步 '+name+'：保留你的配置吗？'&&exact('重置为默认值','保留配置'))||
+       (question==='Sync '+name+': keep your configs?'&&exact('Reset to defaults','Keep configs')))){
+      keepDone=true;step='configsKept';
+    }else return false;
+    approvedDialog=dialog;lastPrompt=text(dialog);
+    stage(step);buttons[1].click();return true;
+  }
   function guard(importNavigation=false){
     if(!live)stop('CANCELLED');
     if(gate())stop('AUTH');
@@ -45,6 +78,19 @@
         const title=backupTitle, words=text(dialog);
         const titles=title&&['“'+title+'”','"'+title+'"','「'+title+'」','‘'+title+'’',"'"+title+"'"].some(t=>words.includes(t));
         const discard=all(/^(?:放弃|Discard)$/i,dialog);
+        // 只处理用户指定的中文三按钮提示，标题取自签名请求，不能由页面提供。
+        if(saveTitle&&dialog.getAttribute('role')==='alertdialog'&&lastStage==='importing'&&
+           !intervened&&!usedBackup&&live&&(!backupTitle||(backupTitle===saveTitle&&verifiedBackup))){
+          const save=all(/^保存后加载$/,dialog);
+          // 按钮在 DOM 中的次序可能与画面不同，分别检查正文和控件。
+          if(savePromptName(words)===saveTitle&&save.length===1&&text(save[0])==='保存后加载'&&
+             discard.length===1&&all(/^取消$/,dialog).length===1&&select(controls,dialog).length===3&&
+             select('[role=alertdialog]').length===1&&!select('input,textarea,select,[contenteditable=true]',dialog).length&&
+             !save[0].closest('a,form[action]')&&!save[0].disabled&&save[0].getAttribute('aria-disabled')!=='true'){
+            saving=dialog;usedBackup=true;stage('saveAndLoad');save[0].click();continue;
+          }
+        }
+        if(dialog===saving&&lastStage==='saveAndLoad'&&!intervened)continue;
         const correctPrompt=dialog.getAttribute('role')==='alertdialog' && titles &&
           /未保存的更改|unsaved changes/i.test(words) && /加载另一个构筑将丢失这些更改|loading another build|lose these changes/i.test(words) &&
           !!find(/^(?:保存后加载|Save (?:and|&) load)$/i,dialog) && !!find(/^(?:取消|Cancel)$/i,dialog) &&
@@ -55,6 +101,11 @@
         // 只报告匹配类别，不传出弹窗正文、构筑名或账号。
         const actions=all(destructive,dialog),tabs=all(input,dialog);
         const info={
+          saveConfigured:!!saveTitle, exactName:!!saveTitle&&savePromptName(words)===saveTitle,
+          nameLength:savePromptName(words).length,containsName:!!saveTitle&&words.includes(saveTitle),
+          sameWarning:/加载另一个构筑将丢失这些更改/.test(words),alertCount:select('[role=alertdialog]').length,
+          buttonCount:select(controls,dialog).length,editFields:select('input,textarea,select,[contenteditable=true]',dialog).length,
+          saveBlocked:!!find(/^保存后加载$/,dialog)?.closest('a,form[action]'),wordLength:words.length,
           listPanel:!!find(/^(?:New folder|新建文件夹|Trash|回收站)$/i,dialog),
           importCount:tabs.length,actionCount:actions.length,
           discardOnly:actions.length>0&&actions.every(b=>/^(?:放弃|丢弃|Discard)(?:更改|修改|变更| changes)?$/i.test(text(b))),
@@ -183,10 +234,26 @@
     const v=select('textarea[readonly]').filter(t=>t.closest('[role=dialog],dialog')).map(t=>t.value.trim()).filter(s=>s.length>=120&&s.length<5*1024*1024&&/^[A-Za-z0-9+/_-]+=*$/.test(s));
     if(v.length===1)return v[0];
   }
-  async function exportCode(close){
+  async function exportCode(close,direct=false){
     tap(await until(()=>find(share),4500,'SHARE'));
     await until(()=>find(more)||find(showCode)||readCode(),5500,'SHARE');
-    if(!readCode()&&!find(showCode))tap(find(more));
+    const expanded=find(more);
+    if(!readCode()&&!find(showCode)&&expanded?.getAttribute('aria-expanded')!=='true')tap(expanded);
+    if(direct){
+      const xml=/^(?:下载|Download)\s*\.xml$/i;
+      const button=await until(()=>find(xml)||find(showCode)||readCode(),5000,'EXPORT');
+      if(typeof button!=='string'&&matches(button,xml)){
+        const box=button.closest('[role=dialog],dialog');
+        if(!box||!find(more,box)||all(xml).length!==1||!xml.test(text(button))||intervened)stop('EXPORT');
+        tap(button);
+        if(close){
+          await pause(450);
+          if(visible(box))tap(await until(()=>find(/^(?:关闭|Close)$/i,box),3500,'SHARE'));
+          await until(()=>!visible(box),3000,'SHARE');
+        }
+        return null;
+      }
+    }
     const start=await until(()=>readCode()||find(showCode),5000,'EXPORT');
     if(typeof start!=='string')tap(start);
     const code=await until(readCode,9000,'CODE');
@@ -198,16 +265,50 @@
     }
     return code;
   }
+  function syncButton(job){
+    if(intervened||buildTitle()!==job.syncTitle||getEditor()<job.minLevel)stop('SYNC_TARGET');
+    if(select('[role=dialog],[role=alertdialog],dialog').length)stop('OVERWRITE');
+    const hits=select('button').filter(b=>['同步 ','Sync '].some(prefix=>
+      b.getAttribute('aria-label')===prefix+job.character));
+    if(hits.length!==1||hits[0].closest('a,form'))stop('SYNC_TARGET');
+    return hits[0];
+  }
+  const syncSuccess=(body,name)=>body.split('\n').some(line=>{
+    const value=norm(line);
+    return ['已同步 '+name,'Synced '+name].some(s=>value===s||value.startsWith(s+'：')||value.startsWith(s+' — '));
+  });
+  async function syncCurrent(job){
+    await pause(1200);
+    syncButton(job);
+    if(!job.resume){
+      stage('identified');
+      await savePrior(job);
+      return;
+    }
+    const current=stats();
+    if(job.resume.level!==getEditor()||!job.resume.stats||!current.life||
+      Object.entries(job.resume.stats).some(([key,value])=>current[key]!==value))stop('CHANGED');
+    verifiedBackup=true;backupTitle=job.syncTitle;stage('secured');
+    const button=syncButton(job);
+    if(!verifiedBackup)stop('BACKUP');
+    const before=getEditor();
+    if(syncSuccess(document.body.innerText,job.character))stop('NO_CONFIRMATION');
+    syncJob=job;
+    stage('syncing');
+    tap(button);
+    await finishImport(job,before,null,null,true);
+  }
   async function savePrior(job){
     // 在本次专用标签页中核对旧构筑。只允许处理用户指定的标题和职业。
     await pause(1100);
     const title=buildTitle(),lv=getEditor();
-    if(!job.allowedTitles.includes(title) || !lv || lv<job.minLevel)return;
+    if((job.syncTitle?job.syncTitle!==title:!job.allowedTitles.includes(title)) || !lv || lv<job.minLevel)return;
     backupTitle=title;
     stage('backup');
-    const code=await exportCode(true);
+    const code=await exportCode(true,!!job.syncTitle);
     if(buildTitle()!==title||getEditor()!==lv||intervened)stop('CHANGED');
-    emit({backup:code,level:lv,title});
+    emit({backup:code,download:code===null,level:lv,title,stats:stats()});
+    if(job.syncTitle)return;
     await until(()=>verifiedBackup,18000,'BACKUP');
     if(buildTitle()!==title||getEditor()!==lv||intervened)stop('CHANGED');
     stage('secured');
@@ -242,8 +343,10 @@
       const close=find(/^(?:Close|关闭)$/i,start.closest('[role=dialog],dialog')||document);
       if(!close)stop('WELCOME');tap(close);await pause(420);
     }
-    allowDiscard=job.mode==='refresh'&&job.backupAllowed===true&&Array.isArray(job.allowedTitles);
-    if(allowDiscard)await savePrior(job);
+    if(job.mode==='refresh'&&job.syncTitle)return syncCurrent(job);
+    saveTitle=job.mode==='refresh'&&job.saveTitle&&job.allowedTitles.includes(job.saveTitle)?job.saveTitle:'';
+    allowDiscard=!saveTitle&&job.mode==='refresh'&&job.backupAllowed===true&&Array.isArray(job.allowedTitles);
+    if(allowDiscard||saveTitle)await savePrior(job);
     const before=getEditor();
     stage('builds');
     if(!find(input))tap(await until(()=>find(head),5000,'BUILDS'));
@@ -275,10 +378,24 @@
     const oldTitle=text(find(head));
     if(verifiedBackup&&intervened)stop('CHANGED');
     stage('importing');tap(hit);
+    await finishImport(job,before,oldTitle,expectedLevel,false);
+  }
+  async function finishImport(job,before,oldTitle,expectedLevel,direct){
     let clickedAgain=false,ack=false,finishedAt=0,confirmed=false,level=0,importNotice='';
-    await pause(680);
+    if(!direct)await pause(680);
     await until(()=>{
+      if(direct&&intervened)stop('CHANGED');
+      if(direct){
+        const dialogs=select('[role=alertdialog],[role=dialog],dialog');
+        if(dialogs.length===1&&syncDialog(dialogs[0]))return false;
+      }
+      if(saving&&visible(saving))return false;
+      if(saving&&select('[role=alertdialog],dialog,[role=dialog]').some(d=>find(/^(?:保存|另存为|Save|Save as|替换|覆盖|Replace|Overwrite)$/i,d)))stop('OVERWRITE');
       const body=document.body.innerText;
+      if(direct){
+        if(/同步失败|同步失敗|sync failed|failed to sync|sync is rate-limited/i.test(body))stop('IMPORT_FAILED');
+        if(syncSuccess(body,job.character))confirmed=true;
+      }
       if(/could not be imported|failed to import|error importing|导入失败|无法导入此构筑|计算服务器无法|server could not be reached/i.test(body))stop('IMPORT_FAILED');
       if(/已导入[,\s，]*但缺少部分内容|imported.{0,30}(?:missing|skipped|incomplete|not counted|with issues|omitted|couldn.t)/i.test(body)){
         if(!ack){
@@ -301,6 +418,8 @@
         }
         return false;
       }
+      if(direct&&select('[role=dialog],[role=alertdialog],dialog').length)stop('OVERWRITE');
+      if(direct&&importReady())stop('SYNC_TARGET');
       if(importReady()) {
         if(!clickedAgain) {
           const pane=accountPane(),choices=all(newImport,pane);
@@ -310,19 +429,22 @@
         }
         return false;
       }
-      if(/导入成功|已成功导入|character imported|successfully imported|import complete/i.test(body))confirmed=true;
+      if(!direct&&/导入成功|已成功导入|character imported|successfully imported|import complete/i.test(body))confirmed=true;
       level=getEditor();
       if(!level||level<job.minLevel||!find(share)||!find(head)|| (expectedLevel&&level<expectedLevel))return false;
-      if(level!==before||oldTitle!==text(find(head)))confirmed=true;
+      if(!direct&&(level!==before||oldTitle!==text(find(head))))confirmed=true;
+      if(direct&&level>before)confirmed=true;
       if(!confirmed)return false;
       if(!finishedAt)finishedAt=Date.now();
       return Date.now()-finishedAt>1100;
     },20500,'NO_CONFIRMATION');
     guard();
+    if(direct)syncButton(job);
     const values=stats();
     stage('exporting');
-    const code=await exportCode(false);
-    guard();emit({code,level,stats:values,partial,importNotice,listedLevel:expectedLevel});
+    const code=await exportCode(false,direct);
+    if(direct&&intervened)stop('CHANGED');
+    guard();emit({code,download:code===null,level,stats:values,partial,importNotice,listedLevel:expectedLevel});
   }
   port.onMessage.addListener(async job=>{
     if(initiated&&live&&job.verifiedBackup===true&&lastStage==='backup'){verifiedBackup=true;return}

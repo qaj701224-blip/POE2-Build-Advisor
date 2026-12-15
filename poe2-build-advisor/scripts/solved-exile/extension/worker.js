@@ -23,16 +23,42 @@ chrome.runtime.onConnectExternal.addListener(port=>{
   let started=false,disconnected=false,controlTab=sender.tab.id,task=null;
   const send=m=>{if(!disconnected)try{port.postMessage(m)}catch{}};
   const clean=()=>{if(task){clearTimeout(task.expiry);try{task.page?.disconnect()}catch{};if(active===task)active=null;}};
-  const finish=(msg)=>{if(task)task.done=true;send(msg);clean()};
+  const finish=(msg)=>{
+    task.done=true;
+    task.keepEditor=['AUTH','LOGIN','NAVIGATION'].includes(msg.error)||!!msg.info?.userInteracted;
+    clearTimeout(task.expiry);
+    // 保持端口直到本机确认收到结果，避免关闭已跳转或有人接管的标签。
+    if(active===task)active=null;
+    task.expiry=setTimeout(clean,30000);
+    send(msg);
+  };
   port.onDisconnect.addListener(()=>{disconnected=true;clean()});
   port.onMessage.addListener(async message=>{
     if(started) {
       if(message?.verifiedBackup===true && task?.pendingBackup && active===task && !task.done){
-        task.pendingBackup=false;task.page.postMessage({verifiedBackup:true});return;
+        task.pendingBackup=false;
+        if(!task.job.syncTitle){task.page.postMessage({verifiedBackup:true});return}
+        // 一个标签只下载一次。仅在本机读回校验成功后交接，下一页必须重新核对。
+        try{
+          if(task.touched||task.left||!task.before)return finish({error:'CHANGED'});
+          const previous=task.pageId;
+          task.pageId=null;
+          const original=task.page;
+          task.page=null;
+          original.disconnect();
+          await chrome.tabs.remove(previous);
+          if(disconnected||task.done||active!==task)return;
+          task.resume=true;
+          const next=await chrome.tabs.create({url:EDITOR,active:true});
+          task.pageId=next.id;
+        }catch{finish({error:'CONTROL'})}
+        return;
       }
-      if(message?.ack===true && task?.done && task?.closable) {
-        // 本机已成功写入并校验后，只关闭自己创建的标签。检查原始任务页仍然存活。
-        if(task.pageId) await chrome.tabs.remove(task.pageId).catch(()=>{});
+      if(message?.ack===true && task && !task.acked && (task.done||task.pendingBackup)) {
+        task.acked=true;
+        if(task.pageId&&task.page&&!task.keepEditor&&!task.touched&&!task.left)
+          await chrome.tabs.remove(task.pageId).catch(()=>{});
+        clean();
         if(!disconnected) await chrome.tabs.remove(controlTab).catch(()=>{});
         if(task.job.mode==='reload')chrome.runtime.reload();
       }
@@ -61,19 +87,25 @@ chrome.runtime.onConnect.addListener(page=>{
   if(!t||t.done||t.page||page.name!=='se-editor-v1'||s.frameId!==0||!s.tab?.id||s.tab.id!==t.pageId||
       !/^https:\/\/app\.solvedexile\.com\/poe2(?:\/|$|[?#])/.test(s.url)) {page.disconnect();return;}
   t.page=page;
-  page.onDisconnect.addListener(()=>{if(t===active&&!t.done)t.finish({error:'NAVIGATION'})});
+  page.onDisconnect.addListener(()=>{if(t.page!==page)return;t.left=true;if(t===active&&!t.done)t.finish({error:'NAVIGATION'})});
   page.onMessage.addListener(m=>{
+    if(t.page!==page)return;
+    if(m?.touched===true){t.touched=true;return;}
     if(active!==t||t.done||!m)return;
-    if(typeof m.backup==='string' && m.backup.length<5*1024*1024 && t.job.mode==='refresh' && t.job.backupAllowed && !t.backupSent && t.job.allowedTitles.includes(m.title)){
-      t.pendingBackup=true;t.backupSent=true;t.send({backup:m.backup,level:m.level,title:m.title});return;
+    const canBackup=t.job.syncTitle?t.job.syncTitle===m.title:
+      (t.job.backupAllowed||t.job.saveTitle===m.title)&&t.job.allowedTitles.includes(m.title);
+    const download=!!t.job.syncTitle&&m.download===true;
+    if(((download&&m.backup===null)||(typeof m.backup==='string'&&m.backup.length<5*1024*1024)) && t.job.mode==='refresh' && canBackup && !t.backupSent){
+      if(t.job.syncTitle)t.before={level:m.level,stats:m.stats};
+      t.pendingBackup=true;t.backupSent=true;t.send({backup:m.backup,download,level:m.level,title:m.title});return;
     }
     if(m.stage||m.note){t.send(m);return;}
     if(m.error){t.finish(m);return;}
     if(m.inspected && t.job.mode==='inspect'){t.closable=true;t.finish({inspected:true});return;}
-    if(t.job.mode==='refresh'&&typeof m.code==='string'&&m.code.length<5*1024*1024){
-      t.closable=true;t.finish({code:m.code,level:m.level,partial:!!m.partial,importNotice:m.importNotice,stats:m.stats||{},listedLevel:m.listedLevel});return;
+    if(t.job.mode==='refresh'&&((download&&m.code===null)||(typeof m.code==='string'&&m.code.length<5*1024*1024))){
+      t.closable=true;t.finish({code:m.code,download,level:m.level,partial:!!m.partial,importNotice:m.importNotice,stats:m.stats||{},listedLevel:m.listedLevel});return;
     }
     t.finish({error:'INVALID_RESULT'});
   });
-  page.postMessage({mode:t.job.mode,character:t.job.character,minLevel:t.job.minLevel,ascendancy:t.job.ascendancy,classLabels:t.job.classLabels,backupAllowed:t.job.backupAllowed,allowedTitles:t.job.allowedTitles,allowImportNotice:t.job.allowImportNotice===true});
+  page.postMessage({resume:t.resume?t.before:null,confirmSync:t.job.confirmSync,keepSyncConfigs:t.job.keepSyncConfigs,syncTitle:t.job.syncTitle,mode:t.job.mode,character:t.job.character,minLevel:t.job.minLevel,ascendancy:t.job.ascendancy,classLabels:t.job.classLabels,backupAllowed:t.job.backupAllowed,saveTitle:t.job.saveTitle,allowedTitles:t.job.allowedTitles,allowImportNotice:t.job.allowImportNotice===true});
 });

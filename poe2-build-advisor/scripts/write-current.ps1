@@ -1,7 +1,7 @@
 ﻿<#
 把已核验的扩展导出渲染为本机 HTML。只更新助手生成的报告文件。
 #>
-param([string]$Build='')
+param([string]$Build='',[string]$SyncBackup='')
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot\poe2-lib.ps1"
 function ConvertTo-SafeLabel([string]$Value) { [Net.WebUtility]::HtmlEncode($Value) }
@@ -14,7 +14,16 @@ $meta=[IO.File]::ReadAllText([IO.Path]::ChangeExtension($src.FullName,'stats.jso
 $root=(Read-Poe2Xml ([IO.File]::ReadAllText($src.FullName))).PathOfBuilding2
 if($meta.source -ne 'Solved Exile' -or $meta.sha256 -ne (Get-FileHash -LiteralPath $src.FullName).Hash -or $meta.character -ne $cfg.bridge.character -or [int]$root.Build.level -ne [int]$meta.level -or (Get-Poe2Ascendancy $root.Build) -ne $cfg.ascendancy -or $root.Build.className -ne $cfg.baseClass){ throw '报告来源或校验值不匹配。' }
 $then=@(Get-SolvedExileExport -All | Where-Object { $_.FullName -ne $src.FullName -and $_.LastWriteTimeUtc -le $src.LastWriteTimeUtc })
-$prev=if($then.Count){$then[0].FullName}else{$cfg.baseline}
+$prev=if($SyncBackup){
+  $prior=Get-Item -LiteralPath $SyncBackup
+  if ($prior.DirectoryName -ne (Join-Path $here 'Backups') -or $prior.Name -notmatch '^before-\d+\.xml$' -or
+      ($prior.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '同步备份路径不符。' }
+  $stamp=[IO.File]::ReadAllText([IO.Path]::ChangeExtension($prior.FullName,'stats.json')) | ConvertFrom-Json
+  if ($stamp.source -ne 'Solved Exile local backup' -or $stamp.sha256 -ne (Get-FileHash -LiteralPath $prior.FullName).Hash) {
+    throw '同步备份校验失败。'
+  }
+  $prior.FullName
+}elseif($then.Count){$then[0].FullName}else{$cfg.baseline}
 $classLabel=if($root.Build.ascendClassName -and $root.Build.ascendClassName -ne 'None'){$root.Build.ascendClassName}else{$root.Build.className}
 $when=([DateTimeOffset]$meta.at).ToLocalTime().ToString('yyyy-MM-dd  HH:mm:ss')
 $summary='尚无历史快照'

@@ -1,5 +1,7 @@
 # PoE2 构筑顾问 · POE2 Build Advisor
 
+已在 Solved Exile 关联角色的玩家，可以按[工具栏同步设置](poe2-build-advisor/references/01-setup.md#codex-按需更新)启用扩展 1.0.8 的直接同步。先备份当前构筑，核验角色后使用等级旁的同步按钮。各台电脑需要分别绑定和授权。
+
 新增 [隔离模拟与双构筑对比](poe2-build-advisor/references/12-simulation.md)。可指定不同的英文主技能，比较平均伤害、耗蓝和防御面板。网页预热完成后才在断网环境中导入个人 XML。
 
 用中文看懂《流放之路 2》的角色构筑。读取 Solved Exile 或 Path of Building 2 的 XML，核对装备、技能、天赋和抗性。配合 Codex 使用时，可以直接说 **「更新 BD，和上次比一下，先看为什么容易被围死」**。

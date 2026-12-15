@@ -10,18 +10,42 @@ const xml='<PathOfBuilding2><Build level="99" className="Ranger" ascendClassName
 const pack=s=>zlib.deflateSync(Buffer.from(s)).toString('base64url');
 const code=pack(xml);
 function render({name,code,scenario,beforeCode}){
-  const old=['back','foreign','badbackup','defaultGuard'].includes(scenario);
+  const direct=scenario.startsWith('sync');
+  const old=direct||scenario.startsWith('save')||['back','foreign','badbackup','defaultGuard'].includes(scenario);
   const title='Demo Pathfinder',buttons=(s)=>'<button>'+s+'</button>';
   const header=document.createElement('header'),zone=document.createElement('div'),pop=document.createElement('div');
   function editor(existing){
     header.innerHTML='<button id="menu" aria-label="构筑: '+(existing?title:'Dodge Roll 游侠')+'">构筑</button><button id="level">'+(existing?'等级 99 Pathfinder':'等级 1 游侠')+'</button><button id="share" aria-label="分享构筑">分享</button><div>生命<br>568<br>精魂<br>0<br>/<br>60<br>最大承受伤害<br>冰霜<br>522<br>抗性<br>冰霜<br>-37%<br>/<br>75%</div>';
-    header.querySelector('#menu').onclick=builds;
+    header.querySelector('#menu').onclick=direct?()=>console.error('BAD_TARGET'):builds;
+    if(direct){
+      const b=document.createElement('button');
+      b.setAttribute('aria-label','同步 '+name+(scenario==='syncForeign'?'2':''));
+      b.onclick=()=>{
+        console.log('SYNC');
+        if(scenario==='syncBlocked'){pop.innerHTML='<div role="alertdialog">是否同步？<button>确定</button></div>';return}
+        const complete=()=>{imported=true;pop.replaceChildren();zone.innerHTML='<div role="status">已同步 '+name+'：自上次同步以来无变化</div>'};
+        pop.innerHTML='<div role="alertdialog" data-testid="desk-character-sync-confirm"><p>使用 '+name+' 最新的装备、技能和天赋树覆盖当前角色？</p><select data-testid="desk-character-sync-select"><option>'+(scenario==='syncWrongSelection'?'Other':name)+'</option></select><button>取消</button><button data-testid="confirm-dialog-ok">覆盖并同步</button></div>';
+        pop.querySelector('button:last-child').onclick=()=>{
+          if(scenario!=='syncOk')console.error('BAD_TARGET');
+          pop.innerHTML='<div role="alertdialog"><p>同步 '+name+'：保留你的配置吗？</p><button>重置为默认值</button><button>保留配置</button></div>';
+          pop.querySelector('button').onclick=()=>console.error('BAD_TARGET');
+          pop.querySelector('button:last-child').onclick=complete;
+        };
+      };
+      header.append(b);
+    }
     header.querySelector('#share').onclick=exportBuild;
   }
   let imported=false;
   function exportBuild(){
     pop.innerHTML='<div role="dialog"><button id="close">关闭</button><button id="more">更多导出选项</button></div>';
     pop.querySelector('#close').onclick=()=>pop.replaceChildren();
+    if(direct){
+      pop.querySelector('#more').setAttribute('aria-expanded','true');
+      const b=document.createElement('button');b.innerText='下载 .xml';
+      b.onclick=()=>console.log(imported?'DOWNLOAD_AFTER':'DOWNLOAD_BEFORE');
+      pop.firstChild.append(b);return;
+    }
     pop.querySelector('#more').onclick=e=>{e.target.textContent='显示代码';e.target.onclick=()=>{let ta=document.createElement('textarea');ta.readOnly=true;ta.value=imported?code:beforeCode;pop.firstChild.append(ta)}};
   }
   function builds(){
@@ -44,7 +68,8 @@ function render({name,code,scenario,beforeCode}){
       console.log('CLICKED_TARGET');
       if(!old||scenario==='badbackup'){finish();return}
       zone.firstChild.setAttribute('aria-hidden','true');
-      pop.innerHTML='<div role="alertdialog"><div>未保存的更改</div><div>“'+(scenario==='foreign'?'Other build':title)+'”有未保存的更改。加载另一个构筑将丢失这些更改。</div><button>取消</button><button id="discard">放弃</button><button>保存后加载</button></div>';
+      pop.innerHTML='<div role="alertdialog"><div>未保存的更改</div><div>“'+(['foreign','saveForeign'].includes(scenario)?'Other build':title)+'”有未保存的更改。加载另一个构筑将丢失这些更改。</div><button>取消</button><button id="discard">放弃</button><button>保存后加载</button></div>';
+      pop.querySelector('button:last-child').onclick=()=>{console.log('SAVED');finish()};
       pop.querySelector('#discard').onclick=()=>{console.log('CONFIRMED');finish()};
     };
   }
@@ -60,14 +85,16 @@ function render({name,code,scenario,beforeCode}){
       pop.replaceChildren();
     };
   }
-  document.body.append(header,zone,pop);editor(old);
+  document.body.append(header,zone,pop);editor(old&&scenario!=='saveNoHeader');
 }
 function mock(scenario){
   const beforeCode=pack(scenario==='badbackup'?xml.replace('Pathfinder','OtherClass'):xml.replace('Training Sword','Original Sword'));
   return '<!doctype html><html><meta charset="utf-8"><body><script>('+render.toString()+')('+JSON.stringify({name:sync.character,code,scenario,beforeCode})+')</script></body></html>';
 }
 (async()=>{
- let kind='ok',wrong=0,clicked=0,replaced=0,refreshed=0;
+ let syncs=0;
+ cfg.folders=[output];
+ let kind='ok',saved=0,wrong=0,clicked=0,replaced=0,refreshed=0;
  const srv=require('node:http').createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});res.end(mock(kind))});
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+srv.address().port,local=path.join(output,'fixture-extension');
@@ -82,30 +109,52 @@ function mock(scenario){
  }
  const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,chromiumSandbox:true,serviceWorkers:'allow',args:['--disable-extensions-except='+local,'--load-extension='+local],viewport:{width:1440,height:920}});
  try{
-   ctx.on('console',m=>{if(m.text()==='BAD_TARGET')wrong++;if(m.text()==='CONFIRMED')replaced++;if(m.text()==='LIST_REFRESH')refreshed++;if(m.text()==='CLICKED_TARGET')clicked++});
+   ctx.on('console',m=>{
+     if(m.text()==='SYNC')syncs++;
+     if(m.text()==='DOWNLOAD_BEFORE'||m.text()==='DOWNLOAD_AFTER'){
+       const data=m.text()==='DOWNLOAD_AFTER'?xml:xml.replace('Training Sword','Original Sword');
+       fs.writeFileSync(path.join(output,'Demo Pathfinder ('+Date.now()+').xml'),data,{flag:'wx'});
+     }
+     if(m.text()==='SAVED')saved++;if(m.text()==='BAD_TARGET')wrong++;if(m.text()==='CONFIRMED')replaced++;if(m.text()==='LIST_REFRESH')refreshed++;if(m.text()==='CLICKED_TARGET')clicked++});
    ctx.on('page',p=>p.on('pageerror',e=>console.error('page',e.message.slice(0,120))));
    await new Promise(r=>setTimeout(r,550));
    async function open(url){const p=await ctx.newPage();await p.goto(url)}
-   for(const k of (process.argv.slice(2).length?process.argv.slice(2):['noticeOn','noticeOff','noticeUnsafe','defaultGuard','alias','back','foreign','badbackup','guarded','warning','duplicateTab','replaceList','wrongclass','ambiguous','similar'])){
+   for(const k of (process.argv.slice(2).length?process.argv.slice(2):['syncOk','syncForeign','syncBlocked','syncWrongSelection','syncNoConsent','saveNoHeader','saveForeign','saveBack','noticeOn','noticeOff','noticeUnsafe','defaultGuard','alias','back','foreign','badbackup','guarded','warning','duplicateTab','replaceList','wrongclass','ambiguous','similar'])){
+     const prevSyncs=syncs;
+     sync.confirmSync=k!=='syncNoConsent';sync.keepSyncConfigs=true;
+     sync.syncTitle=k.startsWith('sync')?'Demo Pathfinder':'';
      sync.allowImportNotice=['noticeOn','noticeUnsafe'].includes(k);
      sync.allowDiscardAfterBackup=['back','foreign','badbackup'].includes(k);
      sync.approvedTitles=['Demo Pathfinder'];
-     kind=k;const prevClicks=clicked,prevConfirm=replaced,prevRefreshed=refreshed;
+     sync.saveAndLoadTitle=k.startsWith('save')?'Demo Pathfinder':'';
+     kind=k;const prevSaved=saved,prevClicks=clicked,prevConfirm=replaced,prevRefreshed=refreshed;
+     const initialPages=ctx.pages();
      const result=await execute({mode:'refresh',open,output,timeoutMs:29000,log:m=>console.log(m)});
      console.log(k,result.error||result.title, result.info||result.data?.stats);
-     assert.equal(wrong,0);assert.equal(clicked-prevClicks,k.startsWith('notice')||['ok','badge','back','foreign','defaultGuard','alias'].includes(k)?1:0);
+     assert.equal(wrong,0);assert.equal(clicked-prevClicks,k.startsWith('notice')||k.startsWith('save')||['ok','badge','back','foreign','defaultGuard','alias'].includes(k)?1:0);
+     assert.equal(saved-prevSaved,['saveNoHeader','saveBack'].includes(k)?1:0);
+     if(k==='saveBack')assert.ok(result.data?.prior);
      assert.equal(replaced-prevConfirm,k==='back'?1:0);
      if(k==='back') {assert.equal(refreshed-prevRefreshed,1);assert.ok(result.data.prior);assert.ok(fs.readFileSync(result.data.prior,'utf8').includes('Original Sword'));}
-     if(k==='noticeOn'){
+     if(k.startsWith('sync')){
+       assert.equal(syncs-prevSyncs,k==='syncForeign'?0:1);
+       if(k==='syncOk'){
+         assert.equal(result.data?.list,'toolbar');
+         assert.ok(fs.readFileSync(result.data.prior,'utf8').includes('Original Sword'));
+         assert.equal(fs.readFileSync(result.data.file,'utf8'),xml);
+       }else assert.equal(result.error,k==='syncForeign'?'SYNC_TARGET':'OVERWRITE');
+     }else if(k==='noticeOn'){
        assert.ok(result.ok);assert.equal(result.data.partial22820,false);
        assert.match(result.data.importNotice,/12345、67890/);
      }else if(k.startsWith('notice')){
        assert.equal(result.error,'PARTIAL');
-     }else if(['ok','badge','back','alias'].includes(k)){
+     }else if(['ok','badge','back','alias','saveBack','saveNoHeader'].includes(k)){
        assert.ok(result.ok);assert.equal(fs.readFileSync(result.data.file,'utf8'),xml);
        assert.equal(result.data.partial22820,true);assert.equal(result.data.stats.spirit,'0/60');
        assert.equal(result.data.groups,1);assert.equal(result.data.listedLevel,98);assert.equal(result.data.stats.cold,'-37%/75%');
-     }else assert.equal(result.error,k==='ambiguous'?'AMBIGUOUS':['guarded','foreign','defaultGuard','warning','duplicateTab','replaceList'].includes(k)?'OVERWRITE':k==='wrongclass'?'WRONG_CLASS':k==='badbackup'?'BACKUP':'NO_CHARACTER');
+     }else assert.equal(result.error,k==='ambiguous'?'AMBIGUOUS':['guarded','foreign','saveForeign','defaultGuard','warning','duplicateTab','replaceList'].includes(k)?'OVERWRITE':k==='wrongclass'?'WRONG_CLASS':k==='badbackup'?'BACKUP':'NO_CHARACTER');
+     for(let i=0;i<40&&ctx.pages().length>initialPages.length;i++)await new Promise(r=>setTimeout(r,75));
+     assert.deepEqual(ctx.pages().map(p=>initialPages.indexOf(p)),initialPages.map((_,i)=>i),'任务标签应清理，原标签应保留');
      console.log('PASS',k);
    }
    assert.throws(()=>saveBuild({level:99,code:pack('<!DOCTYPE x>'+xml)},output),/INVALID_XML/);

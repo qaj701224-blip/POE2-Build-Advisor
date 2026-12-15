@@ -18,6 +18,9 @@
       "character": "",
       "classLabels": [],
       "enabled": false,
+      "syncTitle": "",
+      "confirmSync": false,
+      "keepSyncConfigs": false,
       "allowDiscardAfterBackup": false,
       "approvedTitles": []
     }
