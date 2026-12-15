@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {extract} = require('./simulate.cjs');
+const stats = extract('Calculations\n1 warning\nStrength\nSections\nMH Hit Damage\n100–180\nAverage Damage\n(+3.2%)\n140\nSkill DPS\n210', 'Life\n1200\nMana cost\n32');
+assert.equal(stats.average, '140');
+assert.equal(stats.dps, '210');
+assert.equal(stats.hit, '100–180');
+assert.equal(stats.stats.Life, '1200');
+assert.equal(stats.stats['Mana cost'], '32');
+assert.equal(stats.stats.Spirit, null);
+assert.match(stats.warnings, /Strength/);
+assert.equal(extract('Calculations\nSections', 'Average damage\n1,200.5').average, '1,200.5');
+assert.throws(() => extract('Skill DPS\n55', ''), /missing damage/);
+console.log('PASS  simulation stats and missing values');

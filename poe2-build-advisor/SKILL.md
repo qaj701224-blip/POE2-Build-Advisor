@@ -19,6 +19,8 @@ description: 当用户说「更新 BD」「看最新 BD」「刷新角色」「�
 
 ## 按需阅读
 
+- 要实算换装、转型或辅助差异，先读 [隔离模拟](references/12-simulation.md)。在本地 XML 副本上使用 `scripts/simulate.ps1`，显式指定英文技能。先核对选中的伤害段与武器组。不能把面板 DPS 当成整套循环实测。失败时禁止改用联网导入。
+
 - 提升方案先看 [阶段](references/10-stages.md) 和 [诊断](references/03-improve.md)。同等级有合适样本才引用采用率。没有时按实际技能、装备和附近节点推算，说明限制。剧情抗性和精神以游戏面板为准，不凭 PoB 的终局惩罚、负精魄或缺失技能判定配置有误。
 - 天赋看 [规划](references/04-passive-plan.md)。只写独立新文件，给出点数和路线。关键装备有特殊机制时先核算失去它的代价。
 - 骑士使用 Charged Slash 且希望走闪电清图路线时，参考 [闪电充能斩](references/11-knight-lightning.md)。先检查感电来源和勇气、盛怒冲突，再按当前 XML 计算剩余点数。

@@ -48,7 +48,7 @@ try {
   [void][IO.Directory]::CreateDirectory((Join-Path $bridge 'extension'))
   Copy-Item -LiteralPath (Join-Path $repo 'install.ps1') -Destination $copy
   Copy-Item -LiteralPath (Join-Path $source 'config.example.json') -Destination $skill
-  foreach($f in 'char-report','compare-exports','poe2-lib','setup-check','write-current') {
+  foreach($f in 'char-report','compare-exports','poe2-lib','setup-check','write-current','simulate') {
     Copy-Item -LiteralPath (Join-Path $source "scripts\$f.ps1") -Destination $tools
   }
   foreach($f in 'bridge.cjs','refresh.cjs','test-flow.cjs','test-runtime.cjs','check-export.ps1') {
@@ -70,6 +70,14 @@ try {
   Expect-Failure { & $installer @options } 'IDENTITY'
   Assert-Result (!(Test-Path -LiteralPath $cfgFile)) '校验失败后写入了配置'
   [IO.File]::WriteAllText($initial,$xml,$utf8)
+  $sim = Join-Path $tools 'simulate.ps1'
+  $preview = & $sim -Build $initial -Skill Example -Second $initial -Inspect
+  $pair = $preview | ConvertFrom-Json
+  Assert-Result ($pair.Count -eq 2 -and $pair[0].group -eq 1 -and $pair[1].skill -eq 'Example' -and $preview -notmatch 'Training Bow|PathOfBuilding2') '模拟预检错误'
+  Expect-Failure { & $sim -Build $initial -Skill Missing -Inspect } 'one active group'
+  $other = Join-Path $work 'inactive.xml'
+  [IO.File]::WriteAllText($other,$xml.Replace('<Skill enabled=', '<Skill set1="false" enabled='),$utf8)
+  Expect-Failure { & $sim -Build $other -Skill Example -Inspect } 'one active group'
   $result = (& $read -Build $initial -XmlOnly -Details) -join [Environment]::NewLine
   Assert-Result ($result.Contains('Ranger / Pathfinder Lv40') -and $result.Contains('Training Bow')) '直接读取 XML 失败'
   Write-Output 'PASS  直接读取、拒绝 DTD、角色标识冲突和错误装备引用'
@@ -104,6 +112,8 @@ try {
   [IO.File]::WriteAllText($next,$nextXml,$utf8)
   Write-Output 'PASS  新旧快照选择、差异、报告转义与 SHA-256 校验'
   if ($Browser) {
+    & node (Join-Path $source 'scripts\solved-exile\test-simulation.cjs')
+    if ($LASTEXITCODE -ne 0) { throw '计算栏提取测试失败' }
     foreach($script in 'test-runtime.cjs','test-flow.cjs') {
       & node (Join-Path $bridge $script)
       if ($LASTEXITCODE -ne 0) { throw "$script 失败" }

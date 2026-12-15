@@ -1,5 +1,7 @@
 # PoE2 构筑顾问 · POE2 Build Advisor
 
+新增 [隔离模拟与双构筑对比](poe2-build-advisor/references/12-simulation.md)。可指定不同的英文主技能，比较平均伤害、耗蓝和防御面板。网页预热完成后才在断网环境中导入个人 XML。
+
 用中文看懂《流放之路 2》的角色构筑。读取 Solved Exile 或 Path of Building 2 的 XML，核对装备、技能、天赋和抗性。配合 Codex 使用时，可以直接说 **「更新 BD，和上次比一下，先看为什么容易被围死」**。
 
 [下载 ZIP](https://github.com/qaj701224-blip/POE2-Build-Advisor/archive/refs/heads/main.zip) · [使用说明与排查](使用说明-给人看.md) · [更新记录](CHANGELOG.md) · [技能指令](poe2-build-advisor/SKILL.md)
