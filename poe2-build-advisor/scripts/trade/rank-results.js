@@ -52,7 +52,7 @@ items.forEach(it => {
       (Array.isArray(key) ? key : [key]).forEach(k => v[k] = (v[k] || 0) + val);
       break;
     }
-    if (!hit && !/increased (Armour|Evasion|Energy Shield)|Attribute Requirements/.test(t)) other.push(t);
+    if (!hit && !/increased (Armour|Evasion|Energy Shield)/.test(t)) other.push(t);
   });
   v.es = (it.es || 0) + (v.esFlat || 0); v.ev = (it.ev || 0) + (v.evFlat || 0); v.ar = (it.ar || 0) + (v.arFlat || 0);
   delete v.esFlat; delete v.evFlat; delete v.arFlat;
@@ -60,7 +60,11 @@ items.forEach(it => {
   Object.keys(v).forEach(k => { const w = W[k] || 0; const s = v[k] * w; if (s) { score += s; parts.push(k + ' ' + Math.round(v[k] * 10) / 10 + '×' + w + '=' + Math.round(s)); } });
   it.score = Math.round(score); it.parts = parts; it.other = other;
 });
-const brief = i => ({ score: i.score, priceRank: i.priceRank, price: i.price, fee: i.fee, name: i.name, base: i.base, req: i.req, parts: i.parts, unscored: i.other });
+// 保留原词缀供逐项核对。评分会合并三种元素抗性，还会略过权重为零的属性。
+const brief = i => ({
+  name: i.name, base: i.base, req: i.req, mods: i.mods, ar: i.ar, ev: i.ev, es: i.es,
+  score: i.score, priceRank: i.priceRank, price: i.price, fee: i.fee, parts: i.parts, unscored: i.other
+});
 const byScore = items.slice().sort((a, b) => b.score - a.score || a.priceRank - b.priceRank);
 const cheapest = items.slice(0, CHEAPN).sort((a, b) => b.score - a.score || a.priceRank - b.priceRank);
 const scores = byScore.map(i => i.score);

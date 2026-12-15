@@ -111,6 +111,22 @@ try {
   Assert-Result ([IO.File]::ReadAllText($report) -ceq $html) '校验失败后改写了报告'
   [IO.File]::WriteAllText($next,$nextXml,$utf8)
   Write-Output 'PASS  新旧快照选择、差异、报告转义与 SHA-256 校验'
+  # 故意不给属性、精魂和抗性评分，两个榜单仍需保留换装核对依据。
+  $items = Join-Path $work 'candidates.json'
+  $weights = Join-Path $work 'weights.json'
+  $mods = @('+40 to maximum Life','+10 to all Attributes','+15 to Spirit','+12% to Cold Resistance','20% reduced Attribute Requirements')
+  $sample = @{name='Training Mail';req=@{lvl=30;str=50;dex=50};mods=$mods;ar=150;ev=100;es=0}
+  [IO.File]::WriteAllText($items,(ConvertTo-Json -InputObject @($sample) -Depth 4),$utf8)
+  [IO.File]::WriteAllText($weights,'{"weights":{"life":1}}',$utf8)
+  $result = & node (Join-Path $source 'scripts\trade\rank-results.js') $items $weights 3 20 100
+  Assert-Result ($LASTEXITCODE -eq 0) '候选评分失败'
+  $ranked = $result | ConvertFrom-Json
+  foreach ($entry in $ranked.bestAmongCheapest[0],$ranked.topByScore[0]) {
+    Assert-Result ($entry.score -eq 40 -and $entry.req.dex -eq 50 -and $entry.req.str -eq 50) '评分或穿戴需求错误'
+    Assert-Result (($entry.mods -join '|') -ceq ($mods -join '|') -and $entry.unscored -contains $mods[-1]) '核对所需词缀丢失'
+    Assert-Result ($entry.ar -eq 150 -and $entry.ev -eq 100 -and $entry.es -eq 0) '底材防御丢失'
+  }
+  Write-Output 'PASS  候选排名保留属性需求、精魂、各项抗性和防御数值'
   if ($Browser) {
     & node (Join-Path $source 'scripts\solved-exile\test-simulation.cjs')
     if ($LASTEXITCODE -ne 0) { throw '计算栏提取测试失败' }

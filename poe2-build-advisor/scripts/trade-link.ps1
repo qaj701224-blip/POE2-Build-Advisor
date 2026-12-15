@@ -1,5 +1,5 @@
 ﻿<#
-trade-link.ps1 —— 生成 PoE2 市集"随便买"搜索链接
+trade-link.ps1 —— 生成 PoE2 市集候选搜索链接
 
 用法：
   .\trade-link.ps1 -Spec example-boots-strict              # 用 trade-presets\ 下的预设（不写 .json）
@@ -20,10 +20,9 @@ trade-link.ps1 —— 生成 PoE2 市集"随便买"搜索链接
 stat 写词缀原文（与 Exiled Exchange 2 的 ref 一致，用 -FindStat 查），也可以直接写 "id"。
 "kind" 可指定 explicit / implicit / pseudo，默认优先 pseudo（总计类）再 explicit。
 
-做"随便买"链接的原则：
-  - 每个硬性需求都设最低值（生命、抗性、属性需求、补蓝等），让结果里每一件都比现有装备好；
-  - 只看能直接购买的（status=instant）；剧情阶段不设价格上限，市集默认按价格从低到高排，再用 trade-rank 在最便宜的一批里挑分最高的；
-  - 生成后在用户允许读取的页面核对前几条，确认数量合适、都符合要求，再发给用户。
+按 references/05-trade.md 先核对各武器组的属性需求、精魂需求、抗性，再比较其他生存属性。
+  - 需求上限用于筛选可穿戴的候选，词缀下限用于补足卸下旧件后的缺口。
+  - 只看即买时用 status=instant。核对实际挂单和换装后的整套数值，再比较价格与评分。
 #>
 param(
   [string]$Spec, [int]$MaxLevel = 0, [double]$PriceMax = -1, [string]$Currency = '',
@@ -86,7 +85,7 @@ if ($typeF.Count) { $filters.type_filters = [ordered]@{ filters = $typeF } }
 $lvl = if ($MaxLevel -gt 0) { $MaxLevel } else { $cfg.maxLevel }
 $reqF = [ordered]@{}
 if ($lvl) { $reqF.lvl = [ordered]@{ max = $lvl } }
-# 属性需求上限（保证买到就能穿）：预设里写 "maxStr" / "maxDex" / "maxInt"
+# 属性需求上限只用于初筛。穿戴后其他装备与技能的需求仍须逐组核对。
 foreach ($pair in @(@('maxStr', 'str'), @('maxDex', 'dex'), @('maxInt', 'int'))) { if ($cfg.PSObject.Properties[$pair[0]]) { $reqF[$pair[1]] = [ordered]@{ max = $cfg.($pair[0]) } } }
 if ($reqF.Count) { $filters.req_filters = [ordered]@{ filters = $reqF } }
 $pmax = if ($PriceMax -ge 0) { $PriceMax } elseif ($cfg.price) { $cfg.price.max } else { $null }
