@@ -17,7 +17,9 @@
 
 ## 换电脑继续玩
 
-使用 Codex 时先读 [SKILL.md](poe2-build-advisor/SKILL.md)。查网页优先用 Codex 内置浏览器，不接管全局桌面或系统鼠标键盘。查主播 BD 优先打开 [Mobalytics](https://mobalytics.gg/poe-2) 的赛季角色详情，按[核对步骤](poe2-build-advisor/references/03-improve.md#主播实装核对步骤)确认实装。
+使用 Codex 时先读 [SKILL.md](poe2-build-advisor/SKILL.md)。查网页优先用 Codex 内置浏览器，不接管全局桌面或系统鼠标键盘。
+
+问攻略时可以指定主播、版本和目标，例如「只看这位主播的终局版，帮我核对首领打法」。没有合适的参考且来源不限时，顾问会优先在 YouTube、Twitch、哔哩哔哩寻找同版本、同玩法的热门主播攻略，附作者和原链接。查主播实际穿戴时，另按[核对步骤](poe2-build-advisor/references/03-improve.md#主播实装核对步骤)查看赛季角色快照。
 
 拉取最新代码后，在新电脑重新导出角色 XML，或使用自己私下携带的原始 XML。按下方「只想试读一个文件」核对等级和装备。公开仓库只同步工具和通用攻略，个人角色不会随 Git 同步。需要自动导入时请在新电脑单独配置扩展。
 
