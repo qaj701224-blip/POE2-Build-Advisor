@@ -1,0 +1,4 @@
+interface:
+  display_name: "流放之路 2 资产查询"
+  short_description: "用 PoeStash 同步公开仓库，统计角色装备和通货价值，比较历史快照"
+  default_prompt: "用 $poe2-wealth 查一下我现在有多少 D，和上次比变化多少。"
